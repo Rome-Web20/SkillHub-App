@@ -112,7 +112,7 @@ class ApiService {
     }
   }
 
-  // 6. 🚀 FUNCTION PARA SA PAGKUHA NG BOOKINGS (MY BOOKINGS)
+  // 6. FUNCTION PARA SA PAGKUHA NG BOOKINGS (MY BOOKINGS)
   static Future<http.Response> getMyBookings(String token) async {
     final url = Uri.parse('$baseUrl/my-bookings');
     
@@ -124,6 +124,31 @@ class ApiService {
           'Accept': 'application/json',
           'Authorization': 'Bearer $token',
         },
+      );
+    } catch (e) {
+      throw Exception('Failed to connect to server: $e');
+    }
+  }
+
+  // 7. 🚀 BAGONG DAGDAG: UPDATE BOOKING STATUS (Para sa Real-Time Tracking Flow)
+  static Future<http.Response> updateBookingStatus({
+    required int bookingId,
+    required String newStatus,
+    required String token,
+  }) async {
+    final url = Uri.parse('$baseUrl/bookings/$bookingId/status');
+    
+    try {
+      return await http.put(
+        url,
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode({
+          'status': newStatus,
+        }),
       );
     } catch (e) {
       throw Exception('Failed to connect to server: $e');

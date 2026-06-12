@@ -1,15 +1,16 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:skillhub_app/services/api_service.dart';
+import 'booking_screen.dart'; // 🚀 IDINAGDAG: Para mabuksan ang Booking Form Screen
 
 class WorkerListScreen extends StatefulWidget {
   final String categoryName;
-  final String userToken; // 🚀 IDINAGDAG NATIN ITO PARA MAIPASA KAY LARAVEL SANCTUM
+  final String userToken; 
 
   const WorkerListScreen({
     super.key, 
     required this.categoryName, 
-    required this.userToken, // Required na rin ito pre
+    required this.userToken, 
   });
 
   @override
@@ -17,10 +18,8 @@ class WorkerListScreen extends StatefulWidget {
 }
 
 class _WorkerListScreenState extends State<WorkerListScreen> {
-  // Idinagdag natin ito para bantayan kung aling worker card ang kasalukuyang naglo-load pagkapindot ng Book
-  int? loadingWorkerId; 
-
-  // 📝 SHORTCUT: Para gawing maganda sa paningin ng user ang kategorya kahit "plumber" ang dumaan sa API
+  
+  // 📝 SHORTCUT: Para gawing maganda sa paningin ng user ang kategorya
   String _getFriendlyName(String name) {
     switch (name.toLowerCase()) {
       case 'plumber': return 'Plumbing';
@@ -32,104 +31,28 @@ class _WorkerListScreenState extends State<WorkerListScreen> {
     }
   }
 
-  // 🚀 ACTION FUNCTION: IMPLEMENTASYON NG SARIWANG MESSENGER STATE PARA IWAS CRASH AT STUCK
-  void _processBooking(BuildContext context, int workerId, String workerName) async {
-    // 🔥 TARGET LOCK 1: Kuhanin agad ang messenger habang garantisadong buhay at valid ang context!
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    
-    // 🔥 TARGET LOCK 2: I-save din ang navigator state nang maaga para ligtas gamitin kahit pagkatapos ng await delays
-    final NavigatorState navigator = Navigator.of(context);
-
-    setState(() {
-      loadingWorkerId = workerId; // Simulan ang loading animation para sa worker na ito
-    });
-
-    try {
-      final response = await ApiService.createBooking(
-        workerId: workerId,
-        category: widget.categoryName,
-        token: widget.userToken,
-      );
-
-      final responseData = jsonDecode(response.body);
-
-      // 🔥 LIGTAS CHECK 1: Kung umalis na ang user sa screen habang naghihintay sa server
-      if (!mounted) return;
-
-      if ((response.statusCode == 201 || response.statusCode == 200) && responseData['status'] == true) {
-        
-        // Gagamitin na natin ang ligtas na messenger variable sa halip na context.showSnackBar
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text('🎉 Tagumpay! Nai-book mo na si $workerName para sa ${_getFriendlyName(widget.categoryName)}.'),
-            backgroundColor: Colors.green,
-            duration: const Duration(seconds: 2), // Mananatili ng 2 segundo ang alert
-          ),
-        );
-
-        // Maghihintay muna tayo ng 1.5 segundo para siguradong nabasa ng user bago lumipat ang screen
-        await Future.delayed(const Duration(milliseconds: 1500));
-
-        if (mounted) {
-          navigator.pop(); // Ligtas na pag-pop gamit ang pre-saved navigator state
-        }
-        
-        // 🔥 CRITICAL FIX: Mag-return agad para tapusin ang function at hinding-hindi na tumalon sa catch (e)
-        return;
-
-      } else {
-        // FAILED: May problema sa request or validation mula sa Laravel
-        String errMsg = responseData['message'] ?? 'Hindi maiproseso ang booking.';
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text('❌ Error: $errMsg'),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
-      }
-    } catch (e) {
-      // 🔥 LIGTAS CHECK 2: Kahit mag-timeout ang server o magka-error ang network, dito lang ito sasandal
-      if (!mounted) return;
-
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('❌ Error: Hindi makakonekta sa server pre. Paki-check ang XAMPP/Network.'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    } finally {
-      // 🔥 CRITICAL FIX: Pinapatay natin ang loader sa dulo para hindi mag-stuck up na umiikot lang sa emulator
-      if (mounted) {
-        setState(() {
-          loadingWorkerId = null; // Patayin ang loading animation sa dulo
-        });
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final String readableCategory = _getFriendlyName(widget.categoryName);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('$readableCategory Workers'), // Magiging "Plumbing Workers" pa rin pre
+        title: Text('$readableCategory Workers'), 
         backgroundColor: Colors.deepPurple,
         foregroundColor: Colors.white,
       ),
       body: FutureBuilder(
-        // 🔥 TARGET LOCK: Ipinapasa ang "plumber" papunta sa Laravel Controller query mo
         future: ApiService.getWorkersByCategory(widget.categoryName),
         builder: (context, snapshot) {
           
-          // 1. Loading State habang naghihintay sa Laravel
+          // 1. Loading State
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(color: Colors.deepPurple),
             );
           }
 
-          // 2. Connection Error State (XAMPP/Laravel Offline)
+          // 2. Connection Error State
           if (snapshot.hasError) {
             return Center(
               child: Padding(
@@ -150,7 +73,6 @@ class _WorkerListScreenState extends State<WorkerListScreen> {
             if (response.statusCode == 200) {
               final List<dynamic> workers = jsonDecode(response.body);
 
-              // Kung walang nahanap na rows o walang available sa database
               if (workers.isEmpty) {
                 return Center(
                   child: Padding(
@@ -164,21 +86,18 @@ class _WorkerListScreenState extends State<WorkerListScreen> {
                 );
               }
 
-              // Kung may nahanap na rows, i-display na gamit ang ListView
+              // I-display ang listahan ng mga workers
               return ListView.builder(
                 padding: const EdgeInsets.all(15.0),
                 itemCount: workers.length,
                 itemBuilder: (context, index) {
                   final worker = workers[index];
                   
-                  // Safe mapping kasama ang totoong ID mula sa database
-                  final int workerId = int.tryParse(worker['id']?.toString() ?? '0') ?? 0;
                   final String name = worker['name']?.toString() ?? 'No Name';
                   final String location = worker['location']?.toString() ?? 'Pasig City';
                   final String rating = worker['rating']?.toString() ?? '5.0';
                   final String status = worker['status']?.toString() ?? 'Available';
                   final bool isAvailable = status.toLowerCase() == 'available';
-                  final bool isThisCardLoading = loadingWorkerId == workerId;
 
                   return Card(
                     elevation: 2,
@@ -239,24 +158,27 @@ class _WorkerListScreenState extends State<WorkerListScreen> {
                           ],
                         ),
                         trailing: ElevatedButton(
-                          onPressed: (isAvailable && !isThisCardLoading)
-                              ? () => _processBooking(context, workerId, name)
+                          // Kapag available, lilipat na sa BookingScreen dala ang data kasama ang userToken
+                          onPressed: isAvailable
+                              ? () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => BookingScreen(
+                                        worker: worker,
+                                        category: widget.categoryName,
+                                        userToken: widget.userToken, // 🚀 IPINASA NA NATIN NG TAMA DITO PRE!
+                                      ),
+                                    ),
+                                  );
+                                }
                               : null,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.deepPurple,
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                           ),
-                          child: isThisCardLoading
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Text('Book', style: TextStyle(fontSize: 12)),
+                          child: const Text('Book', style: TextStyle(fontSize: 12)),
                         ),
                       ),
                     ),
